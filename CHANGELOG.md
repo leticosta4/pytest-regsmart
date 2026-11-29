@@ -8,7 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] pytest-regsmart
 
-## [0.9.2] - 2026-11-05
+## [0.9.3] - 2026-11-29
+### Added
+- Publish workflow (`.github/workflows/publish.yml`) that builds the sdist and wheel with `uv build` and uploads them to PyPI via Trusted Publishing whenever a GitHub Release is published.
+### Changed
+- Drop the `License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)` classifier, superseded by the PEP 639 `license = "GPL-2.0-or-later"` expression.
+- README links to `DEPLOYMENT.md` and `NOTICE.md` now use absolute GitHub URLs so they work on the PyPI project page.
+
+## [0.9.2] - 2026-11-05 (Unreleased)
 ### Fixed
 - Function-level selection now links a test to every function and class of a project module it passes as a call argument (e.g. `doctest.testmod(pkg.mod)`), also when the module is imported inside the test or reached through a helper module. A plain `pkg.mod.f` reference still links only to `f`.
 - Function-level selection now follows qualified calls and references through a dotted import without alias (`import pkg.mod` then `pkg.mod.f()`), which previously produced no edge.
