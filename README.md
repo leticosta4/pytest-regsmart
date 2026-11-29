@@ -20,34 +20,19 @@ pip install pytest-regsmart
 ## Usage
 
 Pytest will automatically find the plugin and use it when you run ``pytest``.
-You can run `pytest-regsmart` with its default configuration, which selects only the affected tests and runs faster tests first, by passing the ``--regsmart`` option:
+You can run `pytest-regsmart` with its default configuration, which selects only the affected tests and runs recently failed tests first, by passing the ``--regsmart`` option:
 
 ```bash
 pytest --regsmart
 ```
 
-Note that `--regsmart` requires the project to be a `git` repository (the regression test selection is computed from the changes since the base branch). Running it outside a git repo raises a `UsageError`.
+`--regsmart` requires a `git` repository: tests are selected from the changes since the **base branch**, which is always the repository's default branch (`main`, or `master`), never the currently checked-out branch.
 
-The **base branch must be resolvable in the local clone** for the diff to be computed. `pytest-regsmart` always compares the current branch against the repository's default branch — `main`, or `master` if that is its name — never against the currently checked-out branch. The candidate refs are tried according to the **diff source** (see below): in the committed mode the remote-tracking `origin/main`/`origin/master` comes first — which is what a full checkout (`fetch-depth: 0` in `actions/checkout`) leaves available on a GitHub Actions PR or push — and the local branch is the fallback; in the local mode the local branch comes first, since it may be ahead with unpushed commits. On a shallow clone (e.g. `actions/checkout` with the default `fetch-depth: 1`), the base branch is not fetched, so it cannot be resolved — `pytest-regsmart` raises a `UsageError` telling you what to fix instead of silently running the whole suite. In CI, fetch the full history (see [Deployment](https://github.com/leticosta4/pytest-regsmart/blob/main/DEPLOYMENT.md)).
+The base branch must be resolvable in the local clone; outside a git repository, or on a shallow clone (e.g. `actions/checkout` with the default `fetch-depth: 1`), `pytest-regsmart` raises a `UsageError` instead of silently running the whole suite. In CI, fetch the full history (`fetch-depth: 0`) — see [Deployment](https://github.com/leticosta4/pytest-regsmart/blob/main/DEPLOYMENT.md). How the base branch is resolved is detailed in [How Regression Test Selection (RTS) works](#how-regression-test-selection-rts-works).
 
-### Choosing the diff source (committed vs local)
+### Reading the output
 
-By default, `pytest-regsmart` selects tests from the **committed** changes: the diff between the merge-base with the base branch and `HEAD`. That is what CI checks out, so build steps that rewrite files on disk before pytest runs (rewriting imports, removing `src/`, generating files) do not leak into the selection and cannot accidentally force the full suite. Untracked files are ignored in this mode.
-
-To select from the **local, uncommitted** changes — the working tree plus untracked files, what you expect while developing — use the `--local-diff` boolean flag, or set `local_diff = true` in `pytest.ini`:
-
-```bash
-pytest --regsmart --local-diff
-```
-
-```ini
-[pytest]
-local_diff = true
-```
-
-The mode in use is reported in the terminal header: `Diff source: committed changes (default)` or `Diff source: local changes (--local-diff)`.
-
-Before the test run starts, if `--regsmart` is passed, the terminal header will report `pytest-regsmart`'s configuration of this run, for example:
+Before the test run starts, the terminal header reports `pytest-regsmart`'s configuration of this run, for example:
 
 ```
 Starting Smart Regression Test Management (RTS + RTP)
@@ -74,6 +59,23 @@ Tests executed: 84
 `Tests executed` is the final count reported by pytest. When selection is skipped or the whole suite runs because of it, the summary also prints the reason as a line starting with `WARNING:` (see [How Regression Test Selection (RTS) works](#how-regression-test-selection-rts-works)).
 
 When using `pytest-xdist`, the controller summary also includes selection and prioritization timings, the comparison branch, and warnings reported by the workers. For each timing, it reports the slowest worker duration; no prioritization timing is shown when prioritization is disabled or skipped.
+
+### Choosing the diff source (committed vs local)
+
+By default, `pytest-regsmart` selects tests from the **committed** changes: the diff between the merge-base with the base branch and `HEAD`. That is what CI checks out, so build steps that rewrite files on disk before pytest runs (rewriting imports, removing `src/`, generating files) do not leak into the selection and cannot accidentally force the full suite. Untracked files are ignored in this mode.
+
+To select from the **local, uncommitted** changes — the working tree plus untracked files, what you expect while developing — use the `--local-diff` boolean flag, or set `local_diff = true` in `pytest.ini`:
+
+```bash
+pytest --regsmart --local-diff
+```
+
+```ini
+[pytest]
+local_diff = true
+```
+
+The mode in use is reported in the terminal header: `Diff source: committed changes (default)` or `Diff source: local changes (--local-diff)`.
 
 ### Disabling ranking (RTP)
 
@@ -107,13 +109,8 @@ pytest --regsmart --diff-level=file
 
 This option can also be configured via the `diff_level` ini option (see [Setting configurable options via config file](#setting-configurable-options-via-config-file)).
 
-The function-level graph augments pyan's call graph for some dynamic and indirect access patterns. For example, a test may call a function through a qualified module path such as `pkg.module.submodule.function()`, while the package exposes `module` or `submodule` dynamically; the graph uses the imported module and qualified path to connect the call to a matching function. It follows package re-exports and `import *` bindings when those bindings can be identified. It also follows inheritance relationships found in the repository: calls such as `self.method()` are connected to known overrides, and base classes with subclasses are connected to their public methods so changes to inherited APIs can reach tests that use a concrete subclass, including one imported through a package re-export. Since the receiver type of `self.method()` is not always known, changing an override can select tests for sibling subclasses too. For local variables, receiver types are used when evident from direct construction (for example, `instance = Child()`) or a type annotation; types are not inferred across functions, arbitrary factories, or collections. A root name shadowed by a local variable or parameter is not treated as an imported module. Some dynamic calls or re-exports may still be unresolved and leave the selection empty; when that happens with `--diff-level=function`, `pytest-regsmart` retries at the coarser `file` level. With an explicit `--diff-level=file`, an empty selection instead produces the full-suite warning.
+When function-level selection finds no affected tests, it retries at the `file` level. For the patterns the function-level graph covers and its known limits, see [What the function-level graph covers](#what-the-function-level-graph-covers).
 
-Tests that call pytester's `runpytest_subprocess()` or `runpytest()` helpers are also retained by function-level selection whenever a Python diff exists. The nested pytest run has a separate call graph, so RegSmart cannot reliably connect its generated tests to changed functions in the parent analysis. This fallback does not execute or analyze the child process and may select these tests even when the change is unrelated to them.
-
-```
-WARNING: Function-level selection found no affected tests; falling back to file-level selection (1 test file(s)).
-```
 
 ### Optimizing test prioritization heuristics
 
@@ -129,7 +126,7 @@ pytest --regsmart --ranking-weight=0-1
 - All weights must be integers or floats, and their sum will be normalized to 1
 - A higher weight means that a corresponding heuristic is favored.
 
-The default value is ``0-1``, which only prioritizes faster tests.
+The default value is ``0-1``, which only prioritizes recently failed tests.
 
 ### Optimizing test prioritization levels
 
@@ -237,6 +234,28 @@ Deleted Python files are included in the Git diff. Since the dependency graph is
 
 Because selection granularity follows `--diff-level`, the default `function` level narrows the selection down to the affected test functions, while `file` selects whole files and is therefore intentionally conservative: a change in one module selects every test file that transitively depends on it, which may include more tests than strictly necessary. See [Choosing the diff granularity](#choosing-the-diff-granularity).
 
+### What the function-level graph covers
+
+Besides pyan's direct call graph, the function-level graph also connects:
+
+- **Qualified module paths:** calls such as `pkg.module.submodule.function()` are linked through the imported module and the qualified path, even when the package exposes `module` or `submodule` dynamically.
+- **Re-exports and `import *`:** followed when the bindings can be identified.
+- **Inheritance:** `self.method()` is linked to known overrides, and base classes with subclasses are linked to their public methods, so a change to an inherited API reaches tests that use a concrete subclass, including one imported through a package re-export.
+- **pytester tests:** tests that call `runpytest_subprocess()` or `runpytest()` are always kept when a Python diff exists. The nested pytest run has its own call graph, which is neither executed nor analyzed, so these tests may be selected even when the change is unrelated to them.
+
+Known limits:
+
+- The receiver type of `self.method()` is not always known, so changing an override can also select tests for sibling subclasses.
+- Local variable types are used only when evident from direct construction (e.g. `instance = Child()`) or a type annotation; they are not inferred across functions, arbitrary factories, or collections.
+- A root name shadowed by a local variable or parameter is not treated as an imported module.
+- Some dynamic calls or re-exports may still be unresolved and leave the selection empty. With `--diff-level=function`, the selection is then retried at the `file` level:
+
+  ```
+  WARNING: Function-level selection found no affected tests; falling back to file-level selection (1 test file(s)).
+  ```
+
+  With an explicit `--diff-level=file`, an empty selection runs the full suite with a warning (see the empty-selection case above).
+
 ## How Regression Test Prioritization (RTP) works
 
 After selection, `pytest-regsmart` reorders the remaining tests so that failures are exposed sooner. Each test receives a priority score computed as the weighted sum of two heuristics:
@@ -288,8 +307,12 @@ tox -- -k "test_name"
 
 ## Compatibility
 
-`pytest-regsmart` works with [_pytest_ test filtering](https://docs.pytest.org/en/6.2.x/usage.html#specifying-tests-selecting-tests) and [parallelization](https://pypi.org/project/pytest-xdist).
-It also works with plugins for ordering tests, e.g., [pytest-order](https://pypi.org/project/pytest-order), [pytest-dependency](https://pypi.org/project/pytest-dependency) by running ordered tests first in their declared order. Pytest options that order tests generally (e.g., [`--ff`](https://docs.pytest.org/en/stable/how-to/cache.html#usage)), or plugins that randomly order tests (e.g., [pytest-randomly](https://github.com/pytest-dev/pytest-randomly), [pytest-random-order](https://github.com/pytest-dev/pytest-random-order), [pytest-reverse](https://github.com/adamchainz/pytest-reverse)), can interfere with `pytest-regsmart` as they use the same reordering hook.
+`pytest-regsmart` works with:
+
+- [_pytest_ test filtering](https://docs.pytest.org/en/6.2.x/usage.html#specifying-tests-selecting-tests) and [parallelization](https://pypi.org/project/pytest-xdist);
+- plugins for ordering tests, e.g., [pytest-order](https://pypi.org/project/pytest-order) and [pytest-dependency](https://pypi.org/project/pytest-dependency): ordered tests run first, in their declared order.
+
+Pytest options that order tests generally (e.g., [`--ff`](https://docs.pytest.org/en/stable/how-to/cache.html#usage)), or plugins that randomly order tests (e.g., [pytest-randomly](https://github.com/pytest-dev/pytest-randomly), [pytest-random-order](https://github.com/pytest-dev/pytest-random-order), [pytest-reverse](https://github.com/adamchainz/pytest-reverse)), can interfere with `pytest-regsmart` as they use the same reordering hook.
 
 `pytest-regsmart` supports Python 3.11+.
 
