@@ -33,8 +33,6 @@ You can add `pytest-regsmart` as a dependency by adding a installation job befor
 
 Alternatively, depending on where the forked project puts its dependency, e.g., can be in `setup.py`, `pyproejct.toml`, you can also add the `pytest-regsmart` to the build/test dependency, but best not to specify version.
 
-If `pytest-regsmart` is not published on PyPI yet, install it from the repository branch: `pip install "pytest-regsmart @ git+https://github.com/leticosta4/pytest-regsmart.git@main"` (or pin it in `pyproject.toml`/`requirements.txt` the same way, so `uv sync` picks it up).
-
 
 #### If the project uses `Tox`
 
