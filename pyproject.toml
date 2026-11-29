@@ -38,7 +38,6 @@ classifiers = [
   "Programming Language :: Python :: Implementation :: CPython",
   "Programming Language :: Python :: Implementation :: PyPy",
   "Operating System :: OS Independent",
-  "License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)",
 ]
 keywords = [
   "software testing",

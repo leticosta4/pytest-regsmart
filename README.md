@@ -28,7 +28,7 @@ pytest --regsmart
 
 Note that `--regsmart` requires the project to be a `git` repository (the regression test selection is computed from the changes since the base branch). Running it outside a git repo raises a `UsageError`.
 
-The **base branch must be resolvable in the local clone** for the diff to be computed. `pytest-regsmart` always compares the current branch against the repository's default branch — `main`, or `master` if that is its name — never against the currently checked-out branch. The candidate refs are tried according to the **diff source** (see below): in the committed mode the remote-tracking `origin/main`/`origin/master` comes first — which is what a full checkout (`fetch-depth: 0` in `actions/checkout`) leaves available on a GitHub Actions PR or push — and the local branch is the fallback; in the local mode the local branch comes first, since it may be ahead with unpushed commits. On a shallow clone (e.g. `actions/checkout` with the default `fetch-depth: 1`), the base branch is not fetched, so it cannot be resolved — `pytest-regsmart` raises a `UsageError` telling you what to fix instead of silently running the whole suite. In CI, fetch the full history (see [Deployment](./DEPLOYMENT.md)).
+The **base branch must be resolvable in the local clone** for the diff to be computed. `pytest-regsmart` always compares the current branch against the repository's default branch — `main`, or `master` if that is its name — never against the currently checked-out branch. The candidate refs are tried according to the **diff source** (see below): in the committed mode the remote-tracking `origin/main`/`origin/master` comes first — which is what a full checkout (`fetch-depth: 0` in `actions/checkout`) leaves available on a GitHub Actions PR or push — and the local branch is the fallback; in the local mode the local branch comes first, since it may be ahead with unpushed commits. On a shallow clone (e.g. `actions/checkout` with the default `fetch-depth: 1`), the base branch is not fetched, so it cannot be resolved — `pytest-regsmart` raises a `UsageError` telling you what to fix instead of silently running the whole suite. In CI, fetch the full history (see [Deployment](https://github.com/leticosta4/pytest-regsmart/blob/main/DEPLOYMENT.md)).
 
 ### Choosing the diff source (committed vs local)
 
@@ -252,7 +252,7 @@ See [Usage](#usage) for all available options.
 
 ## Deployment
 
-`pytest-regsmart` is easy to deploy into a CI workflow; see [Deployment](./DEPLOYMENT.md).
+`pytest-regsmart` is easy to deploy into a CI workflow; see [Deployment](https://github.com/leticosta4/pytest-regsmart/blob/main/DEPLOYMENT.md).
 
 ## Local development
 
@@ -300,7 +300,7 @@ Contributions are very welcome.
 ## License
 
 Distributed under the terms of the [GNU General Public License v2.0 or later](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), `pytest-regsmart` is free and open-source software.
-See [NOTICE.md](./NOTICE.md) for attribution of the incorporated third-party code (pytest-ranking under the MIT License and pyan3 under the GPLv2+).
+See [NOTICE.md](https://github.com/leticosta4/pytest-regsmart/blob/main/NOTICE.md) for attribution of the incorporated third-party code (pytest-ranking under the MIT License and pyan3 under the GPLv2+).
 
 ## Issues
 
